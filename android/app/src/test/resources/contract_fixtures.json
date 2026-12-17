@@ -1,0 +1,679 @@
+{
+  "auth_state": {
+    "needs_owner": false,
+    "registration": "closed",
+    "password_min": 10,
+    "version": "0.1.0"
+  },
+  "auth_me": {
+    "user": {
+      "id": 1,
+      "email": "you@example.com",
+      "name": "Researcher",
+      "created_at": "2026-01-10T09:00:00Z"
+    }
+  },
+  "sessions": {
+    "sessions": [
+      {
+        "id": 12,
+        "name": "Refgrove Android",
+        "created_at": "2026-02-01T10:00:00Z",
+        "last_used_at": "2026-02-10T12:30:00Z",
+        "current": true
+      },
+      {
+        "id": 13,
+        "name": "Firefox on Linux",
+        "created_at": "2026-01-15T08:00:00Z",
+        "last_used_at": null,
+        "current": false
+      }
+    ]
+  },
+  "keys": {
+    "keys": [
+      {
+        "id": 4,
+        "name": "Laptop gatherer",
+        "scope": "add",
+        "prefix": "rgk_ab12",
+        "created_at": "2026-01-20T10:00:00Z",
+        "last_used_at": "2026-02-09T11:00:00Z"
+      },
+      {
+        "id": 5,
+        "name": "Agent read",
+        "scope": "read",
+        "prefix": "rgk_cd34",
+        "created_at": "2026-01-21T10:00:00Z",
+        "last_used_at": null
+      }
+    ]
+  },
+  "papers": {
+    "papers": [
+      {
+        "id": 101,
+        "title": "Prompt Injection Defences in Tool-Using Agents",
+        "authors_short": "Chen, Patel +2",
+        "year": 2025,
+        "venue": "USENIX Security",
+        "field": { "id": 1, "name": "LLM security", "color": "#FF9DB0" },
+        "topic": { "id": 10, "name": "Prompt injection detection", "color": "#FF9DB0" },
+        "cover_url": "/api/v1/papers/101/cover?v=1&exp=9999999999&sig=abc",
+        "published": "published",
+        "mine": false,
+        "stage": "ready",
+        "title_source": "grobid",
+        "title_confidence": 0.96,
+        "needs_check": false,
+        "title_options": [],
+        "authors": [
+          { "name": "Lin Chen", "orcid": "0000-0001-2345-6789" },
+          { "name": "Riya Patel", "orcid": null }
+        ],
+        "kind": "conference",
+        "doi": "10.1145/1234567.1234568",
+        "arxiv_id": "2501.01234",
+        "published_version": null,
+        "links": [
+          { "kind": "doi", "label": "DOI", "url": "https://doi.org/10.1145/1234567.1234568" },
+          { "kind": "code", "label": "GitHub", "url": "https://example.org/repo" }
+        ],
+        "abstract": "We study prompt injection attacks against tool-augmented language models.",
+        "tldr": "Isolating tool outputs from instruction channels cuts injection success by 84%.",
+        "keywords": ["prompt injection", "tool use", "sandboxing"],
+        "language": "en",
+        "pages": 16,
+        "words": 9420,
+        "bytes": 2450120,
+        "files_count": 2,
+        "file_name": "Prompt Injection Defences in Tool-Using Agents (Chen 2025).pdf",
+        "pdf_url": "/api/v1/papers/101/pdf?v=1&exp=9999999999&sig=def",
+        "starred": true,
+        "status": "reading",
+        "tags": ["security", "agents"],
+        "note": "## Key idea\nSeparate untrusted tool output.",
+        "cites": 5,
+        "cited_by": 9,
+        "references": 42,
+        "world_citations": 37,
+        "x": 0.25,
+        "y": -0.4,
+        "stage_at": "2026-02-01T12:00:00Z",
+        "problem": null,
+        "added_at": "2026-02-01T11:55:00Z",
+        "added_by": "you@example.com",
+        "updated_at": "2026-02-02T09:00:00Z",
+        "hits": [
+          { "page": 4, "text": "Untrusted tool results are fenced before attention.", "marks": [[0, 9], [23, 29]] }
+        ]
+      },
+      {
+        "id": 102,
+        "title": "Draft notes",
+        "authors_short": "",
+        "year": null,
+        "venue": null,
+        "field": null,
+        "topic": null,
+        "cover_url": null,
+        "published": "unknown",
+        "mine": true,
+        "stage": "failed",
+        "title_source": "filename",
+        "title_confidence": 0.3,
+        "needs_check": true,
+        "title_options": ["Alternative Real Title"],
+        "authors": [],
+        "kind": "other",
+        "doi": null,
+        "arxiv_id": null,
+        "published_version": null,
+        "links": [],
+        "abstract": null,
+        "tldr": null,
+        "keywords": [],
+        "language": null,
+        "pages": 0,
+        "words": 0,
+        "bytes": 1024,
+        "files_count": 1,
+        "file_name": "scan.pdf",
+        "pdf_url": "/api/v1/papers/102/pdf?v=1&exp=9999999999&sig=xyz",
+        "starred": false,
+        "status": "none",
+        "tags": [],
+        "note": "",
+        "cites": 0,
+        "cited_by": 0,
+        "references": 0,
+        "world_citations": null,
+        "x": null,
+        "y": null,
+        "stage_at": "2026-02-01T12:01:00Z",
+        "problem": "Scanned PDF could not be read",
+        "added_at": "2026-02-01T12:00:00Z",
+        "added_by": "you@example.com",
+        "updated_at": "2026-02-01T12:01:00Z"
+      }
+    ],
+    "next_cursor": "cur_60",
+    "total": 2,
+    "facets": {
+      "years": { "2025": 1 },
+      "statuses": { "reading": 1, "none": 1 },
+      "tags": { "security": 1, "agents": 1 },
+      "published": { "published": 1, "unknown": 1 },
+      "mine": 1,
+      "starred": 1,
+      "needs_check": 1,
+      "failed": 1
+    }
+  },
+  "paper_detail": {
+    "paper": {
+      "id": 101,
+      "title": "Prompt Injection Defences in Tool-Using Agents",
+      "authors_short": "Chen, Patel +2",
+      "year": 2025,
+      "venue": "USENIX Security",
+      "field": { "id": 1, "name": "LLM security", "color": "#FF9DB0" },
+      "topic": { "id": 10, "name": "Prompt injection detection", "color": "#FF9DB0" },
+      "cover_url": "/api/v1/papers/101/cover?v=1&exp=9999999999&sig=abc",
+      "published": "preprint",
+      "mine": false,
+      "stage": "ready",
+      "title_source": "grobid",
+      "title_confidence": 0.96,
+      "needs_check": false,
+      "title_options": [],
+      "authors": [{ "name": "Lin Chen", "orcid": null }],
+      "kind": "preprint",
+      "doi": null,
+      "arxiv_id": "2501.01234",
+      "published_version": {
+        "doi": "10.1145/1234567.1234568",
+        "title": "Prompt Injection Defences in Tool-Using Agents",
+        "venue": "USENIX Security",
+        "year": 2025,
+        "url": "https://doi.org/10.1145/1234567.1234568"
+      },
+      "links": [{ "kind": "arxiv", "label": "arXiv", "url": "https://arxiv.org/abs/2501.01234" }],
+      "abstract": "Abstract text.",
+      "tldr": "One sentence summary.",
+      "keywords": ["prompt injection"],
+      "language": "en",
+      "pages": 16,
+      "words": 9420,
+      "bytes": 2450120,
+      "files_count": 2,
+      "file_name": "chen2025.pdf",
+      "pdf_url": "/api/v1/papers/101/pdf?v=1&exp=9999999999&sig=def",
+      "starred": true,
+      "status": "reading",
+      "tags": ["security"],
+      "note": "Check table 2.",
+      "cites": 5,
+      "cited_by": 9,
+      "references": 42,
+      "world_citations": 37,
+      "x": 0.25,
+      "y": -0.4,
+      "stage_at": "2026-02-01T12:00:00Z",
+      "problem": null,
+      "added_at": "2026-02-01T11:55:00Z",
+      "added_by": "you@example.com",
+      "updated_at": "2026-02-02T09:00:00Z",
+      "files": [
+        {
+          "id": 501,
+          "name": "chen2025-published.pdf",
+          "sha": "aaa111",
+          "bytes": 2450120,
+          "pages": 16,
+          "main": true,
+          "pdf_url": "/api/v1/files/501/pdf?v=1&exp=9999999999&sig=f1",
+          "found": [{ "computer": "my-server", "path": "~/Papers/chen2025.pdf" }]
+        }
+      ],
+      "sections": [
+        { "title": "1 Introduction", "page": 1 },
+        { "title": "2 Threat Model", "page": 3 }
+      ],
+      "summary": {
+        "problem": "Tool outputs can hijack agent instructions.",
+        "approach": "Structured capability tokens and channel fencing.",
+        "data": "240 synthetic tool-use attack tasks.",
+        "findings": "Attack success drops from 62% to 10%.",
+        "limits": "Evaluated only on English text tools."
+      },
+      "summary_model": "qwen2.5:7b"
+    }
+  },
+  "references": {
+    "references": [
+      {
+        "n": 1,
+        "raw": "A. Smith et al., Sandboxed Agents, 2024.",
+        "title": "Sandboxed Agents",
+        "authors_short": "Smith +2",
+        "year": 2024,
+        "venue": "CCS",
+        "doi": "10.1145/9999",
+        "arxiv_id": null,
+        "preprint": false,
+        "paper_id": 88,
+        "matched_by": "doi",
+        "url": "https://doi.org/10.1145/9999",
+        "pages_cited": [2, 5],
+        "missing_key": null
+      },
+      {
+        "n": 2,
+        "raw": "B. Doe, Unowned Paper, arXiv:2402.00001.",
+        "title": "Unowned Paper",
+        "authors_short": "Doe",
+        "year": 2024,
+        "venue": null,
+        "doi": null,
+        "arxiv_id": "2402.00001",
+        "preprint": true,
+        "paper_id": null,
+        "matched_by": null,
+        "url": "https://arxiv.org/abs/2402.00001",
+        "pages_cited": [4],
+        "missing_key": "arxiv:2402.00001"
+      }
+    ],
+    "in_library": 1,
+    "total": 2
+  },
+  "similar": {
+    "near": [
+      {
+        "paper": {
+          "id": 88,
+          "title": "Sandboxed Agents",
+          "authors_short": "Smith +2",
+          "year": 2024,
+          "venue": "CCS",
+          "field": { "id": 1, "name": "LLM security", "color": "#FF9DB0" },
+          "topic": { "id": 10, "name": "Prompt injection detection", "color": "#FF9DB0" },
+          "cover_url": null,
+          "published": "published",
+          "mine": false,
+          "stage": "ready"
+        },
+        "score": 0.87,
+        "shared_references": 11,
+        "linked": "cites",
+        "why": "shares 11 references; both about tool-result poisoning"
+      }
+    ]
+  },
+  "links": {
+    "cites": [
+      {
+        "id": 88,
+        "title": "Sandboxed Agents",
+        "authors_short": "Smith +2",
+        "year": 2024,
+        "venue": "CCS",
+        "field": null,
+        "topic": null,
+        "cover_url": null,
+        "published": "published",
+        "mine": false,
+        "stage": "ready"
+      }
+    ],
+    "cited_by": []
+  },
+  "map": {
+    "version": 7,
+    "built_at": "2026-02-10T10:00:00Z",
+    "count": 2,
+    "points": [
+      {
+        "id": 101,
+        "x": 0.25,
+        "y": -0.4,
+        "p3": [0.25, -0.4, 0.15],
+        "field": 1,
+        "topic": 10,
+        "year": 2025,
+        "cited_by": 9,
+        "title": "Prompt Injection Defences in Tool-Using Agents",
+        "first": "Chen",
+        "mine": false,
+        "status": "reading",
+        "published": "published"
+      },
+      {
+        "id": 88,
+        "x": 0.18,
+        "y": -0.32,
+        "p3": [0.18, -0.32, -0.1],
+        "field": 1,
+        "topic": 10,
+        "year": 2024,
+        "cited_by": 4,
+        "title": "Sandboxed Agents",
+        "first": "Smith",
+        "mine": false,
+        "status": "read",
+        "published": "published"
+      }
+    ],
+    "similar": [[101, 88, 0.87]],
+    "cites": [[101, 88]],
+    "fields": [
+      {
+        "id": 1,
+        "name": "LLM security",
+        "color": "#FF9DB0",
+        "papers": 2,
+        "x": 0.21,
+        "y": -0.36,
+        "named_by": "ai",
+        "topics": [
+          {
+            "id": 10,
+            "field_id": 1,
+            "name": "Prompt injection detection",
+            "color": "#FF9DB0",
+            "about": "Defences against indirect prompt injection in tool use.",
+            "keywords": ["prompt injection", "agents"],
+            "papers": 2,
+            "years": [2024, 2025],
+            "x": 0.21,
+            "y": -0.36,
+            "hull": [[0.1, -0.5], [0.35, -0.5], [0.35, -0.2], [0.1, -0.2]],
+            "covers": ["/api/v1/papers/101/cover?v=1"],
+            "named_by": "ai",
+            "locked": false
+          }
+        ]
+      }
+    ],
+    "waiting": 0
+  },
+  "locate": {
+    "x": 0.22,
+    "y": -0.35,
+    "p3": [0.22, -0.35, 0.05],
+    "near": [
+      { "id": 101, "score": 0.91 },
+      { "id": 88, "score": 0.78 }
+    ],
+    "topic_id": 10
+  },
+  "between": {
+    "path": [
+      {
+        "id": 88,
+        "title": "Sandboxed Agents",
+        "authors_short": "Smith +2",
+        "year": 2024,
+        "venue": "CCS",
+        "field": null,
+        "topic": null,
+        "cover_url": null,
+        "published": "published",
+        "mine": false,
+        "stage": "ready"
+      },
+      {
+        "id": 101,
+        "title": "Prompt Injection Defences in Tool-Using Agents",
+        "authors_short": "Chen, Patel +2",
+        "year": 2025,
+        "venue": "USENIX Security",
+        "field": null,
+        "topic": null,
+        "cover_url": null,
+        "published": "published",
+        "mine": false,
+        "stage": "ready"
+      }
+    ],
+    "points": [[0.18, -0.32], [0.25, -0.4]]
+  },
+  "topic_detail": {
+    "topic": {
+      "id": 10,
+      "field_id": 1,
+      "name": "Prompt injection detection",
+      "color": "#FF9DB0",
+      "about": "Defences against indirect prompt injection.",
+      "keywords": ["prompt injection"],
+      "papers": 1,
+      "years": [2025, 2025],
+      "x": 0.2,
+      "y": -0.3,
+      "hull": [],
+      "covers": [],
+      "named_by": "ai",
+      "locked": true
+    },
+    "field": {
+      "id": 1,
+      "name": "LLM security",
+      "color": "#FF9DB0",
+      "papers": 2,
+      "x": 0.2,
+      "y": -0.3,
+      "named_by": "ai",
+      "topics": []
+    },
+    "papers": [],
+    "near": [],
+    "cites_out": [{ "topic_id": 11, "count": 3 }]
+  },
+  "missing": {
+    "missing": [
+      {
+        "key": "arxiv:2402.00001",
+        "title": "Unowned Paper",
+        "authors_short": "Doe",
+        "year": 2024,
+        "venue": null,
+        "doi": null,
+        "arxiv_id": "2402.00001",
+        "preprint": true,
+        "url": "https://arxiv.org/abs/2402.00001",
+        "open_pdf": true,
+        "count": 4,
+        "cited_by": [
+          {
+            "id": 101,
+            "title": "Prompt Injection Defences in Tool-Using Agents",
+            "authors_short": "Chen, Patel +2",
+            "year": 2025,
+            "venue": "USENIX Security",
+            "field": null,
+            "topic": null,
+            "cover_url": null,
+            "published": "published",
+            "mine": false,
+            "stage": "ready"
+          }
+        ]
+      }
+    ],
+    "total": 1,
+    "next_cursor": null
+  },
+  "cite": {
+    "text": "@inproceedings{chen2025prompt,\n  title={Prompt Injection Defences in Tool-Using Agents},\n  author={Chen, Lin and Patel, Riya},\n  year={2025}\n}",
+    "count": 1,
+    "left_out": [{ "id": 102, "title": "Draft notes", "why": "preprint with no published version" }],
+    "swapped": [{ "id": 101, "title": "Prompt Injection Defences in Tool-Using Agents", "venue": "USENIX Security" }]
+  },
+  "ask": {
+    "answer": "Channel fencing reduces injection success [1].",
+    "sources": [
+      {
+        "n": 1,
+        "paper": {
+          "id": 101,
+          "title": "Prompt Injection Defences in Tool-Using Agents",
+          "authors_short": "Chen, Patel +2",
+          "year": 2025,
+          "venue": "USENIX Security",
+          "field": null,
+          "topic": null,
+          "cover_url": null,
+          "published": "published",
+          "mine": false,
+          "stage": "ready"
+        },
+        "page": 4,
+        "quote": "Attack success drops from 62% to 10%."
+      }
+    ],
+    "model": "qwen2.5:7b",
+    "enough": true
+  },
+  "activity": {
+    "activity": [
+      {
+        "id": 301,
+        "at": "2026-02-10T10:15:00Z",
+        "who": "you@example.com",
+        "via": "app",
+        "action": "paper.add",
+        "label": "Added Prompt Injection Defences in Tool-Using Agents",
+        "paper_id": 101,
+        "topic_id": null,
+        "detail": {},
+        "can_undo": true,
+        "undone": false
+      }
+    ],
+    "next_cursor": null
+  },
+  "jobs": {
+    "jobs": [
+      {
+        "id": 9,
+        "name": "chen2025.pdf",
+        "paper_id": 101,
+        "stage": "embed",
+        "state": "running",
+        "note": null,
+        "at": "2026-02-10T10:14:00Z"
+      }
+    ],
+    "waiting": 0,
+    "running": 1,
+    "regroup": { "state": "waiting", "at": "2026-02-10T10:15:00Z" }
+  },
+  "link_upload": {
+    "jobs": [
+      {
+        "id": 10,
+        "name": "2402.00001.pdf",
+        "paper_id": 103,
+        "stage": "read",
+        "state": "waiting",
+        "note": null,
+        "at": "2026-02-10T10:16:00Z"
+      }
+    ],
+    "not_open": [
+      {
+        "text": "10.1000/paywalled",
+        "title": "Paywalled Paper",
+        "url": "https://doi.org/10.1000/paywalled",
+        "why": "No open PDF available"
+      }
+    ]
+  },
+  "trash": {
+    "items": [
+      {
+        "id": 55,
+        "title": "Old Draft",
+        "files": 1,
+        "bytes": 120000,
+        "deleted_at": "2026-02-01T10:00:00Z",
+        "expires_at": "2026-03-03T10:00:00Z"
+      }
+    ]
+  },
+  "home": {
+    "counts": {
+      "papers": 120,
+      "files": 132,
+      "fields": 6,
+      "topics": 18,
+      "links": 210,
+      "references": 4300,
+      "missing": 14,
+      "needs_check": 2,
+      "failed": 0,
+      "mine": 4,
+      "published": 90,
+      "preprints": 30
+    },
+    "recent": [],
+    "reading": []
+  },
+  "settings": {
+    "settings": {
+      "online": true,
+      "contact": "you@example.com",
+      "summaries": true,
+      "ocr": true,
+      "regroup_after_s": 45,
+      "theme": "dark"
+    },
+    "engine": {
+      "grobid": { "ready": true, "version": "0.9.1" },
+      "ollama": { "ready": true },
+      "embed": { "model": "specter3", "ready": true, "loaded_dim": 768 },
+      "llm": { "model": "qwen2.5:7b", "ready": true },
+      "ocr": true,
+      "online": true,
+      "queue": { "waiting": 1, "running": 1 }
+    },
+    "storage": {
+      "papers": 120,
+      "files": 132,
+      "pdf_bytes": 420000000,
+      "data_bytes": 18000000,
+      "free_bytes": 80000000000,
+      "folder": "~/Papers"
+    }
+  },
+  "tags": {
+    "tags": [{ "name": "security", "papers": 12 }]
+  },
+  "search": {
+    "papers": [],
+    "topics": [],
+    "passages": [
+      {
+        "paper": {
+          "id": 101,
+          "title": "Prompt Injection Defences in Tool-Using Agents",
+          "authors_short": "Chen, Patel +2",
+          "year": 2025,
+          "venue": "USENIX Security",
+          "field": null,
+          "topic": null,
+          "cover_url": null,
+          "published": "published",
+          "mine": false,
+          "stage": "ready"
+        },
+        "page": 4,
+        "text": "Channel fencing stops injection.",
+        "marks": [[0, 15]]
+      }
+    ]
+  }
+}

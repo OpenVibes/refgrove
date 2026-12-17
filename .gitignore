@@ -1,0 +1,26 @@
+# the owner's papers and data never belong in git
+/storage/
+/data/
+*.sqlite*
+.env
+!.env.example
+
+__pycache__/
+*.pyc
+.venv*/
+*.egg-info/
+.pytest_cache/
+.DS_Store
+dist/
+node_modules/
+
+android/.gradle/
+android/build/
+android/app/build/
+android/.kotlin/
+android/local.properties
+android/keystore/
+*.jks
+key.properties
+keystore.properties
+*.apk

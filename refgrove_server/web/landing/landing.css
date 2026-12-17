@@ -1,0 +1,16 @@
+@font-face { font-family: "Bricolage Grotesque"; font-weight: 400 800; font-display: swap; src: url("/app/fonts/bricolage.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 300 700; font-display: swap; src: url("/app/fonts/inter-latin-normal.woff2") format("woff2"); }
+* { box-sizing: border-box; margin: 0; }
+html { color-scheme: dark; }
+body { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; background: #0D110E; color: #EEF1EA; font: 17px/1.6 "Inter", system-ui, sans-serif; overflow-x: hidden; }
+#grove { position: fixed; inset: 0; width: 100%; height: 100%; }
+main { position: relative; padding: 48px clamp(24px, 8vw, 120px); max-width: 680px; }
+img { display: block; margin-bottom: 28px; }
+h1 { font: 700 clamp(44px, 7vw, 76px)/1 "Bricolage Grotesque", system-ui, sans-serif; letter-spacing: -0.03em; margin-bottom: 22px; }
+p { color: #B7C1B9; max-width: 46ch; }
+.go { margin-top: 32px; display: flex; gap: 22px; align-items: center; }
+a { color: #EEF1EA; text-underline-offset: 4px; }
+.btn { background: #FF9DB0; color: #0D110E; font-weight: 600; text-decoration: none; padding: 12px 20px; border-radius: 8px; }
+.btn:hover { background: #FFB3C1; }
+a:focus-visible { outline: 2px solid #FF9DB0; outline-offset: 3px; }
+@media (max-width: 760px) { #grove { opacity: .35; } }

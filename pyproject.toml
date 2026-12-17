@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "refgrove"
+version = "0.1.0"
+description = "Refgrove: every paper near its kin. A self-hosted home for your research papers."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "pydantic>=2.7",
+  "httpx>=0.27",
+  "pillow>=10",
+  "python-multipart>=0.0.9",
+  "mcp<2",
+  "numpy>=1.26",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[project.scripts]
+refgrove = "refgrove_server.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["refgrove_server*"]
+
+[tool.setuptools.package-data]
+refgrove_server = ["web/*", "web/**/*", "demo_data/*", "gather.py", "engine/requirements.txt"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

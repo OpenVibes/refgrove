@@ -1,0 +1,29 @@
+# Refgrove server. Settings go in server/.env (copy .env.example); the file is optional.
+name: refgrove
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    image: refgrove-api
+    restart: unless-stopped
+    # Host networking lets Refgrove reach Ollama (127.0.0.1:11434) and GROBID (127.0.0.1:8070).
+    # It listens on REFGROVE_BIND:REFGROVE_PORT (0.0.0.0:8960 by default) over plain HTTP. Keep it on a private
+    # network such as Tailscale or WireGuard, and firewall port 8960 from the internet and the LAN.
+    network_mode: host
+    user: "${REFGROVE_UID:-1000}:${REFGROVE_GID:-1000}"
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - data:/data                                  # SQLite database and covers
+      - ${REFGROVE_STORAGE:-../storage}:/storage    # your papers: papers/ topics/ inbox/ trash/
+  grobid:
+    # Reads titles, authors and references (Apache-2.0). Only this machine can reach it.
+    image: grobid/grobid:0.9.1-crf
+    restart: unless-stopped
+    init: true
+    ports: ["127.0.0.1:8070:8070"]
+    mem_limit: ${REFGROVE_GROBID_MEMORY:-4g}
+volumes:
+  data:
