@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://openvibes.github.io/refgrove/"><strong>Website</strong></a> ·
+  <a href="https://refgrove.servewell.site/"><strong>Website</strong></a> ·
   <a href="https://github.com/OpenVibes/refgrove/releases/latest/download/Refgrove-android.apk">Android APK</a> ·
   <a href="https://github.com/OpenVibes/refgrove/releases/latest/download/Refgrove_demo.mp4">Demo film</a> ·
   <a href="#quick-start">Quick start</a> ·
