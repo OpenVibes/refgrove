@@ -350,9 +350,11 @@ def test_papers_dropped_together_are_one_alert(make_world):
     listed = [c for c in w.get("/changes?limit=200")["changes"] if c["kind"] == "refgrove.paper.created"]
     assert len([c for c in listed if c["actor"]["name"] == "Inbox"]) == 13 and all(c["object"] for c in listed)
     ask = many["fetch"]
-    assert ask["tool"] == "changes"
-    got = asyncio.run(w.app.state.mcp["read"].list_tools())
-    assert set(ask["arguments"]) <= set({t.name: t for t in got}["changes"].inputSchema["properties"])
+    assert ask["tool"] == "search_papers"                  # Pingdesk only passes on tools that read by their name
+    with w.http:
+        got = w.http.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": ask["tool"], "arguments": ask["arguments"]}},
+                          headers={"Accept": "application/json, text/event-stream", "Authorization": f"Bearer {w.key('read')}"}).text
+    assert all(name in got for name in ("Tide 0", "Tide 7", "Moss 0", "Moss 3"))
 
 
 def test_no_alert_without_settings_or_without_the_change(w):

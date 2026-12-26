@@ -82,7 +82,7 @@ class Activity:
         n = self.db.val("SELECT COUNT(*) FROM activity WHERE action='paper.add' AND via='inbox' AND at>=?", (w["created_at"],))
         alert = jload(w["payload"], {})
         alert |= {"object": "", "summary": f"{n} new papers in the inbox",
-                  "fetch": {"tool": "changes", "arguments": {"from": alert["at"], "kinds": ["paper.created"]}}}
+                  "fetch": {"tool": "search_papers", "arguments": {"query": "", "from": alert["at"], "limit": 50}}}
         self.db.x("UPDATE notify_outbox SET payload=?, next_try_at=? WHERE id=?", (jdump(alert), at + INBOX_WAIT_S, w["id"]))
         return True
 
