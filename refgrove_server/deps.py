@@ -36,8 +36,8 @@ class Ctx:
     @property
     def actor(self) -> Actor:
         if self.token["kind"] == "key":
-            return Actor(self.token["name"] or "API key", "gather" if self.scope == "add" else self.via)
-        return Actor(self.user.get("name") or self.user["email"].split("@")[0], self.via)
+            return Actor(self.token["name"] or "API key", "gather" if self.scope == "add" else self.via, "agent")
+        return Actor(self.user.get("name") or self.user["email"].split("@")[0], self.via, "me")
 
 
 def bearer(request: Request) -> tuple[str | None, bool]:

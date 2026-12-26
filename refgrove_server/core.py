@@ -15,10 +15,12 @@ import numpy as np
 from .activity import Activity
 from .auth import Auth
 from .bus import Bus
+from .changes import Changes
 from .config import Settings
 from .db import DB, SYSTEM, Actor, Conflict, Invalid, NotFound, jdump, jload, marks
 from .edits import Edits
 from .library import LIVE, Library
+from .notify import Notifier
 from .pipeline import Pipeline
 from .search import Search
 from .services import Services
@@ -76,6 +78,8 @@ class Core:
         self.passv: Index = passage_index(self.db, lambda: self.settings.embed_model)
         self.map_cache: dict[str, Any] = {}
 
+        self.notifier = Notifier("refgrove", self.db.path, settings.notify_url, settings.notify_key, settings.tz)
+        self.changes = Changes(self.db, settings.tz)
         self.activity = Activity(self)
         self.lib = Library(self)
         self.edits = Edits(self)
@@ -107,6 +111,7 @@ class Core:
         mine: bool = False,
         found: list[dict[str, Any]] | None = None,
         from_inbox: bool = False,
+        actor_type: str | None = None,
     ) -> dict[str, Any]:
         """Take an already-written local file (temp upload, download, or inbox file) into the library."""
         display_name = Path(original_name or "paper.pdf").name[:200] or "paper.pdf"
@@ -152,7 +157,7 @@ class Core:
 
         stem_title = re.sub(r"\.pdf$", "", display_name, flags=re.I).replace("_", " ").strip() or "Untitled"
         rel = self.store.take_in(src, stem_title)
-        actor = Actor(actor_who, via)
+        actor = Actor(actor_who, via, actor_type)
         now = time.time()
         with self.db.tx():
             pid = self.new_paper(actor, title=stem_title, mine=mine)
@@ -216,7 +221,7 @@ class Core:
                 fname = (res.get("title") or Path(final_url.split("?")[0]).name or "paper") + ".pdf"
                 if fname.lower().endswith(".pdf.pdf"):
                     fname = fname[:-4]
-                job = self.ingest_local_file(tmp, fname, actor_who=actor.who, via=actor.via)
+                job = self.ingest_local_file(tmp, fname, actor_who=actor.who, via=actor.via, actor_type=actor.kind)
                 jobs.append(job)
             except Invalid as e:
                 tmp.unlink(missing_ok=True)
@@ -239,7 +244,7 @@ class Core:
         try:
             self.svc.download_pdf(pdf_url, tmp)
             fname = (item.get("title") or "paper") + ".pdf"
-            return self.ingest_local_file(tmp, fname, actor_who=actor.who, via=actor.via)
+            return self.ingest_local_file(tmp, fname, actor_who=actor.who, via=actor.via, actor_type=actor.kind)
         except Invalid as e:
             tmp.unlink(missing_ok=True)
             raise Conflict(e.detail, code="not_open", url=res.get("url") or item.get("url")) from e

@@ -24,6 +24,7 @@ from .routes_auth import router as auth_router
 from .routes_map import router as map_router
 from .routes_more import router as more_router
 from .routes_papers import router as papers_router
+from .timewords import BadTime
 
 WEB = Path(__file__).parent / "web"
 HTML_CSP = ("default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; "
@@ -57,6 +58,7 @@ def create_app(settings: Settings | None = None, svc: Any = None, core: Core | N
     @asynccontextmanager
     async def lifespan(a: FastAPI) -> AsyncIterator[None]:
         core.bus.bind(asyncio.get_running_loop())
+        core.notifier.start()
         if settings.run_background:
             core.pipeline.start()
         async with AsyncExitStack() as stack:
@@ -65,6 +67,7 @@ def create_app(settings: Settings | None = None, svc: Any = None, core: Core | N
             yield
         if settings.run_background:
             await asyncio.to_thread(core.pipeline.stop)
+        await asyncio.to_thread(core.notifier.stop)
 
     app = FastAPI(title="Refgrove", version=__version__, docs_url="/api/docs", redoc_url=None,
                   openapi_url="/api/openapi.json", lifespan=lifespan)
@@ -85,6 +88,10 @@ def create_app(settings: Settings | None = None, svc: Any = None, core: Core | N
     @app.exception_handler(RefError)
     async def _err(_: Request, e: RefError) -> JSONResponse:
         return JSONResponse(e.body(), status_code=e.status)
+
+    @app.exception_handler(BadTime)
+    async def _bad_time(_: Request, e: BadTime) -> JSONResponse:
+        return JSONResponse({"detail": str(e)}, status_code=400)
 
     @app.exception_handler(RequestValidationError)
     async def _invalid(_: Request, e: RequestValidationError) -> JSONResponse:

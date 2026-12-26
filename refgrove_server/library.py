@@ -14,6 +14,7 @@ from urllib.parse import quote
 
 import numpy as np
 
+from . import timewords
 from .db import Invalid, NotFound, iso, jdump, jload, marks
 from .store import surname
 
@@ -102,6 +103,10 @@ class Library:
         topics = {t["id"]: t for t in self.db.q("SELECT * FROM topics")}
         return fields, topics
 
+    def within(self, start: str | None, end: str | None, by: str = "") -> tuple[list[str], list[float]]:
+        """`from`, `to` and `by` as conditions on the papers `p` (docs/CHANGES.md)."""
+        return timewords.within(start, end, by, self.core.changes.tz, "p.added_at", "p.updated_at")
+
     def topic_color(self, t: dict[str, Any], fields: dict[int, dict[str, Any]]) -> str:
         return t["color"] or fields[t["field_id"]]["color"]
 
@@ -162,6 +167,7 @@ class Library:
                     "references": r["references_n"], "world_citations": r["world_citations"],
                     "x": r["x"], "y": r["y"], "stage_at": iso(r["stage_at"]), "problem": r["problem"],
                     "added_at": iso(r["added_at"]), "added_by": r["added_by"], "updated_at": iso(r["updated_at"]),
+                    "created_at": iso(r["added_at"]),
                 })
                 if detail:
                     s = jload(r["summary"])
@@ -364,7 +370,11 @@ class Library:
         ys = [y for y in self.db.col(f"SELECT year FROM papers WHERE id IN ({marks(len(ids))}) AND year IS NOT NULL", ids)]
         return [min(ys), max(ys)] if ys else None
 
-    def fields_out(self, covers: bool = True) -> list[dict[str, Any]]:
+    def fields_out(self, covers: bool = True, start: str | None = None, end: str | None = None,
+                   by: str = "") -> list[dict[str, Any]]:
+        """All fields with their topics. With a time range only the topics made or changed in it, and their fields."""
+        where, args = timewords.within(start, end, by, self.core.changes.tz)
+        wanted = set(self.db.col(f"SELECT id FROM topics WHERE {' AND '.join(where)}", args)) if where else None
         fields, topics = self.fields_topics()
         members: dict[int, list[dict[str, Any]]] = {}
         for p in self.db.q(f"SELECT p.id, p.field_id, p.topic_id, p.year, p.x, p.y FROM papers p WHERE {LIVE} AND p.topic_id IS NOT NULL"):
@@ -375,7 +385,8 @@ class Library:
         for f in sorted(fields.values(), key=lambda f: f["id"]):
             fcount[f["id"]] = 0
             out.append({"id": f["id"], "name": f["name"], "color": f["color"], "papers": 0, "x": f["x"], "y": f["y"],
-                        "named_by": f["named_by"], "topics": []})
+                        "named_by": f["named_by"], "topics": [], "created_at": iso(f["created_at"]),
+                        "updated_at": iso(f["updated_at"])})
         by_id = {f["id"]: f for f in out}
         for t in sorted(topics.values(), key=lambda t: t["id"]):
             if t["field_id"] not in by_id:
@@ -388,9 +399,14 @@ class Library:
                 "about": t["about"], "keywords": jload(t["keywords"], []), "papers": len(mem),
                 "years": [min(ys), max(ys)] if ys else None, "x": t["x"], "y": t["y"], "hull": jload(t["hull"], []),
                 "covers": [cover_of[m["id"]] for m in central if m["id"] in cover_of][:3],
-                "named_by": t["named_by"], "locked": bool(t["locked"])})
+                "named_by": t["named_by"], "locked": bool(t["locked"]), "created_at": iso(t["created_at"]),
+                "updated_at": iso(t["updated_at"])})
             by_id[t["field_id"]]["papers"] += len(mem)
-        return out
+        if wanted is None:
+            return out
+        for f in out:
+            f["topics"] = [t for t in f["topics"] if t["id"] in wanted]
+        return [f for f in out if f["topics"]]
 
     def cover_map(self) -> dict[int, str]:
         out = {}

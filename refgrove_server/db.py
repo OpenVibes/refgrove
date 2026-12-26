@@ -12,7 +12,9 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, Callable, Iterator
+
+from .notify import init_outbox
 
 SCHEMA_VERSION = 1
 
@@ -211,6 +213,16 @@ CREATE VIRTUAL TABLE IF NOT EXISTS page_fts USING fts5(text, file_id UNINDEXED, 
   tokenize='unicode61 remove_diacritics 2');
 """
 
+# Columns that came after 0.1.0: (table, column, type). They may be null, so an older version can still open the file.
+ADDED = [("topics", "created_at", "REAL"), ("topics", "updated_at", "REAL"),
+         ("fields", "created_at", "REAL"), ("fields", "updated_at", "REAL"),
+         ("activity", "actor_type", "TEXT"), ("activity", "title", "TEXT"),
+         ("activity", "quiet", "INTEGER")]          # 1: only `changes` shows the line, GET /activity stays as it was
+# What the log knows about the topics from before they had times.
+TOPIC_TIMES = """UPDATE topics SET
+  created_at=(SELECT MIN(at) FROM activity WHERE topic_id=topics.id AND action='topic.create'),
+  updated_at=(SELECT MAX(at) FROM activity WHERE topic_id=topics.id)"""
+
 # version -> statements that bring a database at that version one step up
 MIGRATIONS: dict[int, list[str]] = {}
 
@@ -272,9 +284,10 @@ class Actor:
 
     who: str
     via: str
+    kind: str | None = None                         # me (signed in) | agent (an API key) | app (Refgrove itself)
 
 
-SYSTEM = Actor("Refgrove", "web")
+SYSTEM = Actor("Refgrove", "web", "app")
 
 
 def iso(ts: float | None) -> str | None:
@@ -303,6 +316,7 @@ class DB:
         c = sqlite3.connect(self.path, timeout=30)
         c.execute("PRAGMA journal_mode=WAL")
         c.executescript(SCHEMA)
+        init_outbox(c)
         c.execute("BEGIN IMMEDIATE")
         row = c.execute("SELECT version FROM schema_version").fetchone()
         if row is None:
@@ -314,6 +328,11 @@ class DB:
                     c.execute(sql)
                 v += 1
             c.execute("UPDATE schema_version SET version=?", (v,))
+        for table, column, kind in ADDED:
+            if column not in {r[1] for r in c.execute(f"PRAGMA table_info({table})")}:
+                c.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
+                if (table, column) == ("topics", "updated_at"):
+                    c.execute(TOPIC_TIMES)
         c.commit()
         c.close()
 
@@ -325,8 +344,15 @@ class DB:
             c.execute("PRAGMA foreign_keys=ON")
             c.execute("PRAGMA synchronous=NORMAL")
             c.execute("PRAGMA busy_timeout=30000")
-            self._local.c = c
+            self._local.c, self._local.after = c, []
         return c
+
+    def after(self, fn: Callable[[], Any]) -> None:
+        """Run `fn` once the open transaction is saved (never, if it fails); at once when there is none."""
+        if self.conn().in_transaction:
+            self._local.after.append(fn)
+        else:
+            fn()
 
     def close(self) -> None:
         """Fold the write-ahead log into the file and close this thread's connection."""
@@ -362,8 +388,12 @@ class DB:
             yield c
             c.execute("COMMIT")
         except BaseException:
+            self._local.after = []
             c.execute("ROLLBACK")
             raise
+        done, self._local.after = self._local.after, []
+        for fn in done:
+            fn()
 
     def meta(self, key: str, default: Any = None) -> Any:
         return jload(self.val("SELECT value FROM meta WHERE key=?", (key,)), default)

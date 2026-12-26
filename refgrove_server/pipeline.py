@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any
 import httpx
 import numpy as np
 
+from . import timewords
 from .db import SYSTEM, iso, jdump, jload, marks
 from .engine import lookup as elookup
 from .engine import refs as erefs
@@ -116,11 +117,15 @@ class Pipeline:
             "state": r["state"],
             "note": r["note"],
             "at": iso(r["at"]),
+            "created_at": iso(r["created_at"]),
+            "updated_at": iso(r["at"]),
         }
 
-    def list_jobs(self, limit: int = 100) -> dict[str, Any]:
+    def list_jobs(self, limit: int = 100, start: str | None = None, end: str | None = None, by: str = "") -> dict[str, Any]:
         limit = max(1, min(500, limit))
-        rows = self.db.q("SELECT * FROM jobs ORDER BY id DESC LIMIT ?", (limit,))
+        where, args = timewords.within(start, end, by, self.core.changes.tz, "created_at", "at")
+        rows = self.db.q(f"SELECT * FROM jobs {'WHERE ' + ' AND '.join(where) if where else ''} ORDER BY id DESC LIMIT ?",
+                         (*args, limit))
         waiting = int(self.db.val("SELECT COUNT(*) FROM jobs WHERE state='waiting'", default=0))
         running = int(self.db.val("SELECT COUNT(*) FROM jobs WHERE state='running'", default=0))
         return {
@@ -267,9 +272,16 @@ class Pipeline:
         self._finish(jid, "failed", note=problem[:300])
         if pid is not None:
             now = time.time()
-            self.db.x("UPDATE papers SET stage='failed', problem=?, stage_at=?, updated_at=? WHERE id=?",
-                      (problem[:500], now, now, pid))
+            with self.db.tx():
+                self.db.x("UPDATE papers SET stage='failed', problem=?, stage_at=?, updated_at=? WHERE id=?",
+                          (problem[:500], now, now, pid))
+                self._note(pid, "paper.failed", "Couldn't read", {"problem": problem[:200]})
             self._publish_paper(pid)
+
+    def _note(self, pid: int, action: str, did: str, detail: dict[str, Any] | None = None) -> None:
+        """Refgrove did this by itself: only `changes` shows it, not the activity list."""
+        title = self.db.val("SELECT title FROM papers WHERE id=?", (pid,), default="")
+        self.core.activity.log(SYSTEM, action, f"{did} {title[:60]}", pid, detail=detail, quiet=True)
 
     def _publish_paper(self, pid: int) -> None:
         try:
@@ -404,7 +416,7 @@ class Pipeline:
             found = orig.get("found") if isinstance(orig.get("found"), list) else []
             try:
                 job = self.core.ingest_local_file(p, p.name, actor_who="Inbox", via="inbox",
-                                                  mine=mine, found=found, from_inbox=True)
+                                                  mine=mine, found=found, from_inbox=True, actor_type="me")
                 jobs.append(job)
                 self._inbox.forget(p)
                 if key in origins:
@@ -867,6 +879,8 @@ class Pipeline:
                     "embed_key=?, stage='ready', problem=NULL, stage_at=?, updated_at=? WHERE id=?",
                     (x, y, x3, y3, z3, tid, fid, ekey, now, now, pid),
                 )
+                if p["stage"] != "ready":
+                    self._note(pid, "paper.read", "Read")
             self.core.pvec.put(pid, v, pid)
             placed_any = True
 
@@ -1108,6 +1122,7 @@ class Pipeline:
                 color_i += 1
                 return c
 
+            now = time.time()
             with self.db.tx():
                 fkey_to_id: dict[str, int] = {}
                 kept_fids: set[int] = set()
@@ -1121,15 +1136,16 @@ class Pipeline:
                         fid = old["id"]
                         nf = named_fields.get(fk)
                         if nf and old["named_by"] != "you":
-                            self.db.x("UPDATE fields SET name=?, named_by=?, x=?, y=? WHERE id=?",
-                                      (nf["name"], nf.get("by", "words"), fx, fy, fid))
+                            self.db.x("UPDATE fields SET updated_at=CASE WHEN name=? THEN updated_at ELSE ? END, "
+                                      "name=?, named_by=?, x=?, y=? WHERE id=?",
+                                      (nf["name"], now, nf["name"], nf.get("by", "words"), fx, fy, fid))
                         else:
                             self.db.x("UPDATE fields SET x=?, y=? WHERE id=?", (fx, fy, fid))
                     else:
                         nf = named_fields.get(fk) or {"name": "Research", "by": "words"}
                         fid = self.db.x(
-                            "INSERT INTO fields(key, name, color, named_by, x, y) VALUES(?,?,?,?,?,?)",
-                            (fk, nf["name"], _next_color(), nf.get("by", "words"), fx, fy),
+                            "INSERT INTO fields(key, name, color, named_by, x, y, created_at, updated_at) VALUES(?,?,?,?,?,?,?,?)",
+                            (fk, nf["name"], _next_color(), nf.get("by", "words"), fx, fy, now, now),
                         ).lastrowid
                     fkey_to_id[fk] = fid
                     kept_fids.add(fid)
@@ -1151,19 +1167,22 @@ class Pipeline:
                             nt = named_topics.get(tk)
                             if nt and not old["locked"] and old["named_by"] != "you":
                                 self.db.x(
-                                    "UPDATE topics SET field_id=?, name=?, about=?, keywords=?, named_by=?, x=?, y=?, hull=? WHERE id=?",
-                                    (fid, nt["name"], nt.get("about"), jdump(kws), nt.get("by", "words"), tx, ty, jdump(hl), tid),
+                                    "UPDATE topics SET updated_at=CASE WHEN field_id=? AND name=? THEN updated_at ELSE ? END, "
+                                    "field_id=?, name=?, about=?, keywords=?, named_by=?, x=?, y=?, hull=? WHERE id=?",
+                                    (fid, nt["name"], now, fid, nt["name"], nt.get("about"), jdump(kws), nt.get("by", "words"), tx, ty, jdump(hl), tid),
                                 )
                             else:
                                 self.db.x(
-                                    "UPDATE topics SET field_id=?, keywords=?, x=?, y=?, hull=? WHERE id=?",
-                                    (fid, jdump(kws), tx, ty, jdump(hl), tid),
+                                    "UPDATE topics SET updated_at=CASE WHEN field_id=? THEN updated_at ELSE ? END, "
+                                    "field_id=?, keywords=?, x=?, y=?, hull=? WHERE id=?",
+                                    (fid, now, fid, jdump(kws), tx, ty, jdump(hl), tid),
                                 )
                         else:
                             nt = named_topics.get(tk) or {"name": "Topic", "about": None, "by": "words"}
                             tid = self.db.x(
-                                "INSERT INTO topics(field_id, key, name, about, keywords, named_by, x, y, hull) VALUES(?,?,?,?,?,?,?,?,?)",
-                                (fid, tk, nt["name"], nt.get("about"), jdump(kws), nt.get("by", "words"), tx, ty, jdump(hl)),
+                                "INSERT INTO topics(field_id, key, name, about, keywords, named_by, x, y, hull, created_at, updated_at) "
+                                "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                                (fid, tk, nt["name"], nt.get("about"), jdump(kws), nt.get("by", "words"), tx, ty, jdump(hl), now, now),
                             ).lastrowid
                         tkey_to_id[tk] = tid
                         tkey_to_fid[tk] = fid

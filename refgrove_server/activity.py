@@ -9,6 +9,7 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING, Any, Callable
 
+from . import changes, timewords
 from .db import Actor, Conflict, NotFound, iso, jdump, jload
 
 if TYPE_CHECKING:
@@ -26,13 +27,44 @@ class Activity:
         self.handlers[op] = fn
 
     def log(self, a: Actor, action: str, label: str, paper_id: int | None = None, topic_id: int | None = None,
-            detail: dict[str, Any] | None = None, undo: dict[str, Any] | None = None) -> int:
-        aid = self.db.x("INSERT INTO activity(at, who, via, action, label, paper_id, topic_id, detail, undo) "
-                        "VALUES(?,?,?,?,?,?,?,?,?)",
-                        (time.time(), a.who[:80], a.via, action, label[:300], paper_id, topic_id,
-                         jdump(detail or {}), jdump(undo) if undo else None)).lastrowid
-        self.core.bus.publish({"type": "activity", "activity": self.get(aid)})
+            detail: dict[str, Any] | None = None, undo: dict[str, Any] | None = None, title: str | None = None,
+            quiet: bool = False) -> int:
+        """Every change passes here, in the transaction that makes it: a line in the log, and an alert when they are
+        switched on. What Refgrove does by itself with a paper is `quiet`: only `changes` lists it."""
+        with self.db.tx():
+            aid = self.db.x("INSERT INTO activity(at, who, via, action, label, paper_id, topic_id, detail, undo, actor_type, "
+                            "title, quiet) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                            (time.time(), a.who[:80], a.via, action, label[:300], paper_id, topic_id, jdump(detail or {}),
+                             jdump(undo) if undo else None, a.kind, title or self._title(paper_id, topic_id, detail, undo),
+                             1 if quiet else None)).lastrowid
+            if not quiet and self.core.notifier.enabled:
+                self._alert(aid, a)
+        if not quiet:
+            self.db.after(lambda: self.core.bus.publish({"type": "activity", "activity": self.get(aid)}))
         return aid
+
+    def _title(self, paper_id: int | None, topic_id: int | None, detail: dict[str, Any] | None,
+               undo: dict[str, Any] | None) -> str | None:
+        """The whole title at this moment; the label only has the start of it."""
+        ids = (detail or {}).get("ids") or []
+        paper_id = paper_id or (ids[0] if len(ids) == 1 and not topic_id else None)
+        if paper_id:
+            return self.db.val("SELECT title FROM papers WHERE id=?", (paper_id,))
+        if topic_id:
+            return self.db.val("SELECT name FROM topics WHERE id=?", (topic_id,))
+        return self.db.val("SELECT name FROM fields WHERE id=?", (undo["field"],)) if undo and undo.get("field") else None
+
+    def _alert(self, aid: int, a: Actor) -> None:
+        r = self.db.one("SELECT * FROM activity WHERE id=?", (aid,)) or {}
+        undid = jload(r["detail"], {}).get("undid")
+        said = changes.describe(r, self.db.one("SELECT * FROM activity WHERE id=?", (undid,)) if undid else None)
+        act = r["action"] == "paper.add" and r["via"] == "inbox"         # a new paper in the inbox folder
+        self.core.notifier.enqueue(self.db.conn(), kind=said["kind"], object=said["object"],
+                                   summary=f"{said['title']}: {said['summary']}" if said["summary"] else said["title"],
+                                   actor=changes.actor(a), needs="agent" if act else "info",
+                                   priority="normal" if act else "low", fetch=changes.fetch(said["kind"], said["object"]),
+                                   at=timewords.iso(r["at"], self.core.changes.tz))
+        self.db.after(self.core.notifier.wake)
 
     def get(self, aid: int) -> dict[str, Any]:
         r = self.db.one("SELECT * FROM activity WHERE id=?", (aid,))
@@ -40,11 +72,14 @@ class Activity:
             raise NotFound("No such change.")
         return self.out(r)
 
-    def list(self, limit: int, cursor: str | None, paper_id: int | None) -> dict[str, Any]:
+    def list(self, limit: int, cursor: str | None, paper_id: int | None, start: str | None = None,
+             end: str | None = None) -> dict[str, Any]:
         limit = max(1, min(200, limit))
         before = int(cursor) if cursor and cursor.isdigit() else None
-        rows = self.db.q("SELECT * FROM activity WHERE (? IS NULL OR paper_id=?) AND (? IS NULL OR id<?) "
-                         "ORDER BY id DESC LIMIT ?", (paper_id, paper_id, before, before, limit + 1))
+        where, args = timewords.within(start, end, tz=self.core.changes.tz, created="at")
+        where = ["quiet IS NULL", "(? IS NULL OR paper_id=?)", "(? IS NULL OR id<?)", *where]
+        rows = self.db.q(f"SELECT * FROM activity WHERE {' AND '.join(where)} ORDER BY id DESC LIMIT ?",
+                         (paper_id, paper_id, before, before, *args, limit + 1))
         more = len(rows) > limit
         rows = rows[:limit]
         return {"activity": [self.out(r) for r in rows], "next_cursor": str(rows[-1]["id"]) if more and rows else None}
@@ -68,7 +103,7 @@ class Activity:
         with self.db.tx():
             self.handlers[u["op"]](u, force, a)
             self.db.x("UPDATE activity SET undone_at=? WHERE id=?", (time.time(), aid))
-        self.log(a, "undo", f"Undid: {r['label']}", r["paper_id"], r["topic_id"], {"undid": aid})
+            self.log(a, "undo", f"Undid: {r['label']}", r["paper_id"], r["topic_id"], {"undid": aid})
         out = self.get(aid)
         self.core.bus.publish({"type": "activity", "activity": out})
         return out

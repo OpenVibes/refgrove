@@ -11,7 +11,8 @@ import time
 import uuid
 from typing import TYPE_CHECKING, Any
 
-from .db import Actor, Conflict, Invalid, NotFound, jdump, jload, marks
+from .changes import KEPT_DAYS
+from .db import SYSTEM, Actor, Conflict, Invalid, NotFound, jdump, jload, marks
 from .library import LIVE, PALETTE
 from .store import file_base
 
@@ -338,35 +339,40 @@ class Edits:
         self._trash_one(u["paper"])
         self.core.paper_gone(u["paper"])
 
-    def trash_list(self) -> list[dict[str, Any]]:
-        rows = self.db.q("SELECT * FROM papers WHERE deleted_at IS NOT NULL AND merged_into IS NULL ORDER BY deleted_at DESC")
+    def trash_list(self, start: str | None = None, end: str | None = None, by: str = "") -> list[dict[str, Any]]:
+        where, args = self.core.lib.within(start, end, by)
+        rows = self.db.q(f"SELECT * FROM papers p WHERE {' AND '.join(['deleted_at IS NOT NULL', 'merged_into IS NULL', *where])} "
+                         "ORDER BY deleted_at DESC", args)
         out = []
         for r in rows:
             fs = self.db.q("SELECT bytes FROM files WHERE paper_id=?", (r["id"],))
             out.append({"id": r["id"], "title": r["title"], "files": len(fs), "bytes": sum(f["bytes"] for f in fs),
-                        "deleted_at": _iso(r["deleted_at"]), "expires_at": _iso(r["deleted_at"] + TRASH_DAYS * 86400)})
+                        "deleted_at": _iso(r["deleted_at"]), "expires_at": _iso(r["deleted_at"] + TRASH_DAYS * 86400),
+                        "created_at": _iso(r["added_at"]), "updated_at": _iso(r["updated_at"])})
         return out
 
-    def purge(self, pid: int) -> None:
+    def purge(self, pid: int, actor: Actor = SYSTEM) -> None:
         row = self.db.one("SELECT * FROM papers WHERE id=?", (pid,))
         if not row or not row["deleted_at"]:
             raise NotFound("That paper isn't in the trash.")
         ids = [pid] + self.db.col("SELECT id FROM papers WHERE merged_into=?", (pid,))
-        for i in ids:
-            for f in self.db.q("SELECT * FROM files WHERE paper_id=?", (i,)):
-                self.db.x("INSERT OR REPLACE INTO removed(sha, at) VALUES(?,?)", (f["sha"].lower(), time.time()))
-                self.core.store.purge(f["path"])
-                self.core.search.unindex_file(f["id"])
-        self.core.search.unindex_paper(*ids)
-        for i in ids:
-            self.db.x("DELETE FROM papers WHERE id=?", (i,))
+        with self.db.tx():
+            self.core.activity.log(actor, "paper.purge", f"Deleted {row['title'][:60]} for good", pid, title=row["title"], quiet=True)
+            for i in ids:
+                for f in self.db.q("SELECT * FROM files WHERE paper_id=?", (i,)):
+                    self.db.x("INSERT OR REPLACE INTO removed(sha, at) VALUES(?,?)", (f["sha"].lower(), time.time()))
+                    self.core.store.purge(f["path"])
+                    self.core.search.unindex_file(f["id"])
+            self.core.search.unindex_paper(*ids)
+            for i in ids:
+                self.db.x("DELETE FROM papers WHERE id=?", (i,))
         self.core.passv.reset()
         self.core.pvec.drop(ids)
 
-    def purge_all(self) -> int:
+    def purge_all(self, actor: Actor = SYSTEM) -> int:
         ids = self.db.col("SELECT id FROM papers WHERE deleted_at IS NOT NULL AND merged_into IS NULL")
         for i in ids:
-            self.purge(i)
+            self.purge(i, actor)
         return len(ids)
 
     def sweep_trash(self) -> int:
@@ -374,6 +380,7 @@ class Edits:
                           (time.time() - TRASH_DAYS * 86400,))
         for i in old:
             self.purge(i)
+        self.db.x("DELETE FROM activity WHERE action='paper.purge' AND at<?", (time.time() - KEPT_DAYS * 86400,))
         return len(old) + self.core.store.sweep_duplicates(TRASH_DAYS)
 
     # ------------------------------------------------------------------ same work: merge, split, main file
@@ -546,7 +553,7 @@ class Edits:
     def _set_topic(self, tid: int, cols: dict[str, Any]) -> None:
         if not cols:
             return
-        self.db.x(f"UPDATE topics SET {', '.join(f'{c}=?' for c in cols)} WHERE id=?", [*cols.values(), tid])
+        self.db.x(f"UPDATE topics SET {', '.join(f'{c}=?' for c in cols)}, updated_at=? WHERE id=?", [*cols.values(), time.time(), tid])
         if "field_id" in cols:
             self.db.x("UPDATE papers SET field_id=? WHERE topic_id=?", (cols["field_id"], tid))
 
@@ -580,7 +587,7 @@ class Edits:
             return next(x for x in self.core.lib.fields_out() if x["id"] == fid)
         before = {c: f[c] for c in cols}
         with self.db.tx():
-            self.db.x(f"UPDATE fields SET {', '.join(f'{c}=?' for c in cols)} WHERE id=?", [*cols.values(), fid])
+            self.db.x(f"UPDATE fields SET {', '.join(f'{c}=?' for c in cols)}, updated_at=? WHERE id=?", [*cols.values(), time.time(), fid])
             self.core.activity.log(actor, "field.update", f"Changed field {f['name'][:60]}", None, None,
                                    undo={"op": "field_fields", "field": fid, "before": before, "after": cols})
         self.core.topics_changed()
@@ -592,7 +599,8 @@ class Edits:
             raise Conflict("That field is gone.")
         if not force and any(f[c] != v for c, v in u["after"].items()):
             raise Conflict("This field was changed again since. Undo the newer change first.")
-        self.db.x(f"UPDATE fields SET {', '.join(f'{c}=?' for c in u['before'])} WHERE id=?", [*u["before"].values(), u["field"]])
+        self.db.x(f"UPDATE fields SET {', '.join(f'{c}=?' for c in u['before'])}, updated_at=? WHERE id=?",
+                  [*u["before"].values(), time.time(), u["field"]])
         self.core.topics_changed()
 
     def _move_snapshot(self, ids: list[int]) -> dict[str, dict[str, Any]]:
@@ -613,6 +621,7 @@ class Edits:
         with self.db.tx():
             for i in ids:
                 self._put(i, {"topic_id": tid, "field_id": t["field_id"], "pinned": 1})
+            self.db.x("UPDATE topics SET updated_at=? WHERE id=?", (time.time(), tid))
             self.core.activity.log(actor, "topic.move", f"Moved {len(ids)} paper{'s' if len(ids) != 1 else ''} to {t['name'][:60]}",
                                    None, tid, detail={"ids": ids}, undo={"op": "topic_made", "moves": before, "topic": None})
         for i in ids:
@@ -626,6 +635,7 @@ class Edits:
         if not name:
             raise Invalid("A topic needs a name.")
         ids = [self.core.lib.paper_row(i)["id"] for i in dict.fromkeys(ids)]
+        now = time.time()
         with self.db.tx():
             made_field = None
             if field_id is None:
@@ -635,11 +645,11 @@ class Edits:
                 if field_id is not None:
                     raise NotFound("No such field.")
                 color = PALETTE[0]
-                field_id = made_field = self.db.x("INSERT INTO fields(key,name,color,named_by) VALUES(?,?,?, 'you')",
-                                                  (f"u{uuid.uuid4().hex[:8]}", "My topics", color)).lastrowid
+                field_id = made_field = self.db.x("INSERT INTO fields(key,name,color,named_by,created_at,updated_at) VALUES(?,?,?,'you',?,?)",
+                                                  (f"u{uuid.uuid4().hex[:8]}", "My topics", color, now, now)).lastrowid
             before = self._move_snapshot(ids)
-            tid = self.db.x("INSERT INTO topics(field_id,key,name,locked,named_by) VALUES(?,?,?,1,'you')",
-                            (field_id, f"u{uuid.uuid4().hex[:8]}", name[:120])).lastrowid
+            tid = self.db.x("INSERT INTO topics(field_id,key,name,locked,named_by,created_at,updated_at) VALUES(?,?,?,1,'you',?,?)",
+                            (field_id, f"u{uuid.uuid4().hex[:8]}", name[:120], now, now)).lastrowid
             for i in ids:
                 self._put(i, {"topic_id": tid, "field_id": field_id, "pinned": 1})
             self.core.activity.log(actor, "topic.create", f"Made the topic {name[:60]}", None, tid,
@@ -675,6 +685,7 @@ class Edits:
                 self._put(i, {"topic_id": into, "field_id": dst["field_id"], "pinned": 1})
             for s in srcs:
                 self.db.x("DELETE FROM topics WHERE id=?", (s["id"],))
+            self.db.x("UPDATE topics SET updated_at=? WHERE id=?", (time.time(), into))
             self.core.activity.log(actor, "topic.merge", f"Merged {len(srcs)} topic{'s' if len(srcs) != 1 else ''} into {dst['name'][:60]}",
                                    None, into, undo={"op": "topic_merged", "topics": srcs, "moves": before})
         for i in moved:
@@ -701,7 +712,7 @@ class Edits:
             raise NotFound("No such topic.")
         before = {"locked": t["locked"], "named_by": t["named_by"]}
         with self.db.tx():
-            self.db.x("UPDATE topics SET locked=0, named_by='words' WHERE id=?", (tid,))
+            self.db.x("UPDATE topics SET locked=0, named_by='words', updated_at=? WHERE id=?", (time.time(), tid))
             self.core.activity.log(actor, "topic.unlock", f"Let Refgrove rename {t['name'][:60]}", None, tid,
                                    undo={"op": "topic_fields", "topic": tid, "before": before,
                                          "after": {"locked": 0, "named_by": "words"}})

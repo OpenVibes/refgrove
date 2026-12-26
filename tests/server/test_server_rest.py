@@ -182,7 +182,7 @@ def test_mcp(w, mcp):
     full, read, add = w.key("full"), w.key("read"), w.key("add")
     assert call("nope", "tools/list").status_code == 401 and call(add, "tools/list").status_code == 403
     r, f = ({t["name"] for t in call(k, "tools/list")["tools"]} for k in (read, full))
-    assert len(r) == 15 and len(f) == 24 and not r & {"trash_paper", "update_paper", "undo"}
+    assert len(r) == 16 and len(f) == 25 and not r & {"trash_paper", "update_paper", "undo"}
     a = ids["moss"][0]
     title = "Moss Foundations: An Example Study"
     assert tool(read, "library_overview")["counts"]["papers"] == 9

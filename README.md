@@ -131,8 +131,14 @@ claude mcp add --transport http refgrove http://100.64.0.1:8960/mcp --header "Au
 codex mcp add refgrove --url http://100.64.0.1:8960/mcp --bearer-token-env-var REFGROVE_TOKEN
 ```
 
-A `read` key gets 15 tools: search, passages with page numbers, similar papers, citations, missing works, citation export and more. A `full` key adds nine that
+A `read` key gets 16 tools: search, passages with page numbers, similar papers, citations, missing works, citation export, what changed and more. A `full` key adds nine that
 change things (add papers, tag, note, rename a topic, trash, undo). Every change is logged with the agent's name and can be undone.
+
+## What happened, and alerts
+
+Lists and searches take a time range, in the API and over MCP: `from`, `to` (a date, a time, or words such as `yesterday` and `last 7 days`) and `by=created|updated`. `changes` (`GET /api/v1/changes`) tells what was made, changed or deleted in that range, by you, an agent or Refgrove itself. A paper deleted for good stays listed there for 30 days with its title. What Refgrove does by itself (`paper.read`, `paper.failed`) and `paper.purged` are only there, not in the activity list, and send no alert. The rules are in [docs/CHANGES.md](docs/CHANGES.md).
+
+With `NOTIFY_URL` and `NOTIFY_KEY` set, Refgrove posts an alert for each change to that address (`POST /api/v1/alerts`); without them it sends nothing. `refgrove.paper.created` needs an agent when the paper came through the `inbox/` folder. All others are for information: `paper.created` from elsewhere, `paper.updated`, `.deleted`, `.restored`, `.merged`, `.split`, `topic.created`, `.updated`, `.merged`, `.deleted`, `.restored`, `field.updated`, `work.dismissed` and `.restored` (a missing work).
 
 ## Settings
 
@@ -146,6 +152,8 @@ Everything in `server/.env` is optional. The ones people change:
 | `REFGROVE_ONLINE` | `off` | Look papers up in Crossref, OpenAlex and arXiv (also a switch in the app) |
 | `REFGROVE_MODEL` | `qwen2.5:7b` | The Ollama model that writes summaries and answers |
 | `REFGROVE_EMBED_MODEL` | SPECTER3 base (F16) | The Ollama model that places papers on the map |
+| `REFGROVE_TZ` | `UTC` | Time zone for words such as `today`, e.g. `Europe/Berlin` |
+| `NOTIFY_URL`, `NOTIFY_KEY` | empty | Where alerts about changes go, and the key for it; empty = off |
 | `REFGROVE_GROBID_MEMORY` | `4g` | Memory limit for GROBID; give it 6 GB for a first import of hundreds of papers |
 
 ## How it works
@@ -188,7 +196,7 @@ uv venv && uv pip install -e '.[test]' -r refgrove_server/engine/requirements.tx
 
 | Path | What's there |
 |---|---|
-| `refgrove_server/` | FastAPI server: `pipeline.py` (the steps), `library.py`, `search.py`, `mcp.py` |
+| `refgrove_server/` | FastAPI server: `pipeline.py` (the steps), `library.py`, `search.py`, `mcp_tools.py`, `changes.py` (the activity log in the words of [docs/CHANGES.md](docs/CHANGES.md)), `notify.py` (alerts) |
 | `refgrove_server/engine/` | Reading, titles, references, map, topics, citations; no server code |
 | `refgrove_server/web/app/` | The web app: plain ES modules, no build step |
 | `android/` | Kotlin and Jetpack Compose; `android/build.sh test\|debug\|release` |

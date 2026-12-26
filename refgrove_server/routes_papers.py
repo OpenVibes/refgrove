@@ -6,7 +6,7 @@ import json
 import re
 import unicodedata
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
@@ -20,6 +20,7 @@ from .deps import Ctx, current, maybe, need_add, need_full
 from .library import LIVE
 
 router = APIRouter(prefix="/api/v1")
+From = Annotated[str | None, Query(alias="from")]        # `from`, `to` and `by`: docs/CHANGES.md
 
 RANGE_RE = re.compile(r"^bytes=(\d*)-(\d*)$")
 CITE_META = {
@@ -144,12 +145,15 @@ def list_papers(
     sort: str = "added",
     limit: int = 60,
     cursor: str | None = None,
+    start: From = None,
+    to: str | None = None,
+    by: str = "",
     _: Ctx = Depends(current),
 ) -> dict[str, Any]:
     return _core(request).search.list_papers(
         q=q, mode=mode, field=field, topic=topic, year_from=year_from, year_to=year_to,
         status=status, tag=tag, published=published, mine=mine, starred=starred,
-        needs_check=needs_check, stage=stage, sort=sort, limit=limit, cursor=cursor,
+        needs_check=needs_check, stage=stage, sort=sort, limit=limit, cursor=cursor, start=start, end=to, by=by,
     )
 
 
@@ -191,7 +195,8 @@ async def upload_papers(
                         raise TooLarge(f"That file is larger than {core.settings.max_upload_mb} MB.")
                     fh.write(chunk)
             jobs.append(await run_in_threadpool(core.ingest_local_file, tmp, up.filename or "paper.pdf",
-                                                actor_who=actor.who, via=actor.via, mine=mine, found=found))
+                                                actor_who=actor.who, via=actor.via, mine=mine, found=found,
+                                                actor_type=actor.kind))
         except (Invalid, TooLarge) as e:
             tmp.unlink(missing_ok=True)
             if len(file) == 1:
@@ -216,8 +221,9 @@ def papers_link(body: LinkIn, request: Request, ctx: Ctx = Depends(need_full)) -
 
 
 @router.get("/jobs")
-def list_jobs(request: Request, limit: int = 100, _: Ctx = Depends(current)) -> dict[str, Any]:
-    return _core(request).pipeline.list_jobs(limit)
+def list_jobs(request: Request, limit: int = 100, start: From = None, to: str | None = None, by: str = "",
+              _: Ctx = Depends(current)) -> dict[str, Any]:
+    return _core(request).pipeline.list_jobs(limit, start, to, by)
 
 
 @router.post("/papers/batch")

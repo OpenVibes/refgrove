@@ -5,9 +5,9 @@ from __future__ import annotations
 import asyncio
 import json
 import threading
-from typing import Any, AsyncIterator
+from typing import Annotated, Any, AsyncIterator
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 from starlette.background import BackgroundTask
@@ -17,6 +17,7 @@ from .db import Invalid
 from .deps import Ctx, current, need_full
 
 router = APIRouter(prefix="/api/v1")
+From = Annotated[str | None, Query(alias="from")]        # `from`, `to` and `by`: docs/CHANGES.md
 
 
 def _core(r: Request) -> Core:
@@ -56,8 +57,9 @@ def dismiss_missing(key: str, request: Request, ctx: Ctx = Depends(need_full)) -
 # ------------------------------------------------------------------ search & ask
 
 @router.get("/search")
-def jump_search(request: Request, q: str = "", limit: int = 8, _: Ctx = Depends(current)) -> dict[str, Any]:
-    return _core(request).search.jump(q, limit=limit)
+def jump_search(request: Request, q: str = "", limit: int = 8, start: From = None, to: str | None = None, by: str = "",
+                _: Ctx = Depends(current)) -> dict[str, Any]:
+    return _core(request).search.jump(q, limit=limit, start=start, end=to, by=by)
 
 
 @router.post("/ask")
@@ -115,8 +117,18 @@ def home(request: Request, _: Ctx = Depends(current)) -> dict[str, Any]:
 
 @router.get("/activity")
 def list_activity(request: Request, limit: int = 50, cursor: str | None = None,
-                  paper_id: int | None = None, _: Ctx = Depends(current)) -> dict[str, Any]:
-    return _core(request).activity.list(limit=limit, cursor=cursor, paper_id=paper_id)
+                  paper_id: int | None = None, start: From = None, to: str | None = None,
+                  _: Ctx = Depends(current)) -> dict[str, Any]:
+    """The log in Refgrove's own words, with what undo needs. `/changes` is the same with a time range and filters."""
+    return _core(request).activity.list(limit=limit, cursor=cursor, paper_id=paper_id, start=start, end=to)
+
+
+@router.get("/changes")
+def list_changes(request: Request, start: From = None, to: str | None = None, kinds: str | None = None,
+                 actor: str | None = None, limit: int = 50, cursor: str | None = None,
+                 _: Ctx = Depends(current)) -> dict[str, Any]:
+    """What was made, changed or deleted, by whom, newest first. `kinds` are separated by commas."""
+    return _core(request).changes.list(start, to, kinds, actor, limit, cursor)
 
 
 @router.post("/activity/{aid}/undo")
@@ -134,8 +146,10 @@ async def undo_activity(aid: int, request: Request, ctx: Ctx = Depends(need_full
 
 
 @router.get("/trash")
-def list_trash(request: Request, _: Ctx = Depends(current)) -> dict[str, Any]:
-    return {"items": _core(request).edits.trash_list()}
+def list_trash(request: Request, start: From = None, to: str | None = None, by: str = "",
+               _: Ctx = Depends(current)) -> dict[str, Any]:
+    """`by=updated` is when a paper was put there."""
+    return {"items": _core(request).edits.trash_list(start, to, by)}
 
 
 @router.post("/trash/{pid}/restore")
@@ -144,14 +158,14 @@ def restore_trash(pid: int, request: Request, ctx: Ctx = Depends(need_full)) -> 
 
 
 @router.delete("/trash/{pid}")
-def purge_one_trash(pid: int, request: Request, _: Ctx = Depends(need_full)) -> dict[str, Any]:
-    _core(request).edits.purge(pid)
+def purge_one_trash(pid: int, request: Request, ctx: Ctx = Depends(need_full)) -> dict[str, Any]:
+    _core(request).edits.purge(pid, ctx.actor)
     return {"ok": True}
 
 
 @router.delete("/trash")
-def purge_all_trash(request: Request, _: Ctx = Depends(need_full)) -> dict[str, Any]:
-    n = _core(request).edits.purge_all()
+def purge_all_trash(request: Request, ctx: Ctx = Depends(need_full)) -> dict[str, Any]:
+    n = _core(request).edits.purge_all(ctx.actor)
     return {"ok": True, "purged": n}
 
 

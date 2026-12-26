@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
@@ -13,6 +13,7 @@ from .db import Invalid
 from .deps import Ctx, current, need_full
 
 router = APIRouter(prefix="/api/v1")
+From = Annotated[str | None, Query(alias="from")]        # `from`, `to` and `by`: docs/CHANGES.md
 
 
 def _core(r: Request) -> Core:
@@ -77,10 +78,12 @@ def map_regroup(request: Request, body: RegroupIn | None = None, _: Ctx = Depend
 # ------------------------------------------------------------------ topics and fields
 
 @router.get("/topics")
-def list_topics(request: Request, _: Ctx = Depends(current)) -> dict[str, Any]:
+def list_topics(request: Request, start: From = None, to: str | None = None, by: str = "",
+                _: Ctx = Depends(current)) -> dict[str, Any]:
+    """With a time range: the fields that have a topic in it, each with only those topics."""
     core = _core(request)
     return {
-        "fields": core.lib.fields_out(),
+        "fields": core.lib.fields_out(start=start, end=to, by=by),
         "version": int(core.db.meta("topics_version", 0) or 0),
     }
 

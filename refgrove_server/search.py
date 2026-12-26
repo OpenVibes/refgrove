@@ -137,6 +137,9 @@ class Search:
         sort: str = "added",
         limit: int = 60,
         cursor: str | None = None,
+        start: str | None = None,
+        end: str | None = None,
+        by: str = "",
     ) -> dict[str, Any]:
         if mode not in MODES:
             raise Invalid(f"mode must be one of {', '.join(MODES)}.")
@@ -178,7 +181,8 @@ class Search:
             where.append("p.stage=?")
             args.append(stage)
 
-        rows = self.db.q(f"SELECT p.* FROM papers p WHERE {' AND '.join(where)}", args)
+        times, moments = self.core.lib.within(start, end, by)
+        rows = self.db.q(f"SELECT p.* FROM papers p WHERE {' AND '.join(where + times)}", args + moments)
         if tag:
             tl = tag.strip().lower()
             rows = [r for r in rows if any(t.lower() == tl for t in jload(r["tags"], []))]
@@ -286,19 +290,20 @@ class Search:
 
     # ------------------------------------------------------------------ jump box (/search)
 
-    def jump(self, q: str, limit: int = 8) -> dict[str, Any]:
+    def jump(self, q: str, limit: int = 8, start: str | None = None, end: str | None = None, by: str = "") -> dict[str, Any]:
+        where, args = self.core.lib.within(start, end, by)
         limit = max(1, min(30, limit))
         q = (q or "").strip()
         if not q:
             return {"papers": [], "topics": [], "passages": []}
-        live_ids = set(self.db.col(f"SELECT p.id FROM papers p WHERE {LIVE}"))
+        live_ids = set(self.db.col(f"SELECT p.id FROM papers p WHERE {' AND '.join([LIVE, *where])}", args))
         p_scores = self._search_words(q, live_ids)
         top_pids = [pid for pid, _ in sorted(p_scores.items(), key=lambda kv: -kv[1])[:limit]]
         rows = {r["id"]: r for r in self.db.q(f"SELECT * FROM papers WHERE id IN ({sql_marks(len(top_pids))})", top_pids)} if top_pids else {}
         papers = self.core.lib.papers_out([rows[i] for i in top_pids if i in rows])
 
         ql = q.lower()
-        all_topics = [t for f in self.core.lib.fields_out() for t in f["topics"]]
+        all_topics = [t for f in self.core.lib.fields_out(start=start, end=end, by=by) for t in f["topics"]]
         topics = [
             t for t in all_topics
             if ql in (t["name"] or "").lower()
@@ -306,7 +311,7 @@ class Search:
             or any(ql in kw.lower() for kw in t.get("keywords") or [])
         ][:limit]
 
-        passages = self.find_passages(q, limit=limit, allow_embed=False)
+        passages = self.find_passages(q, limit=limit, allow_embed=False, start=start, end=end, by=by)
         brief_map = {b["id"]: b for b in self.core.lib.briefs(list({h["paper_id"] for h in passages}))}
         pass_out = [
             {"paper": brief_map[h["paper_id"]], "page": h["page"], "text": h["text"], "marks": h["marks"]}
@@ -334,9 +339,16 @@ class Search:
         allow_embed: bool = True,
         per_paper: int = 99,
         tables: bool = True,
+        start: str | None = None,
+        end: str | None = None,
+        by: str = "",
     ) -> list[dict[str, Any]]:
         limit = max(1, min(30, limit))
         scoped = self._scope_papers(paper_ids, topic_id)
+        where, moments = self.core.lib.within(start, end, by)
+        if where:
+            timed = set(self.db.col(f"SELECT p.id FROM papers p WHERE {' AND '.join([LIVE, *where])}", moments))
+            scoped = timed if scoped is None else scoped & timed
         if scoped is not None and not scoped:
             return []
 

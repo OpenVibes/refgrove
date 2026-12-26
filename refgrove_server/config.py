@@ -26,6 +26,9 @@ class Settings:
     online: bool = False                            # first-run default for online lookups; the owner's switch wins
     openalex_key: str | None = None
     contact: str | None = None
+    tz: str = "UTC"                                 # what `today` means in lists, searches and `changes`
+    notify_url: str = ""                            # alerts to Pingdesk; off unless both are set
+    notify_key: str = ""
     ocr_lang: str = "eng"
     max_upload_mb: int = 200
     regroup_after_s: int = 45
@@ -50,6 +53,9 @@ class Settings:
             online=_on("REFGROVE_ONLINE", "off"),
             openalex_key=e("REFGROVE_OPENALEX_KEY") or None,
             contact=e("REFGROVE_CONTACT") or None,
+            tz=e("REFGROVE_TZ", "UTC").strip() or "UTC",
+            notify_url=e("NOTIFY_URL", "").strip(),
+            notify_key=e("NOTIFY_KEY", "").strip(),
             ocr_lang=e("REFGROVE_LANG_OCR", "eng"),
             max_upload_mb=int(e("REFGROVE_MAX_UPLOAD_MB", "200")),
             regroup_after_s=int(e("REFGROVE_REGROUP_AFTER_S", "45")),
