@@ -88,7 +88,8 @@ def test_an_old_database_keeps_every_row(old):
     for _ in range(2):                                     # opening it again changes nothing
         for (table,) in before.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall():
             columns = ", ".join(f'"{r[1]}"' for r in before.execute(f"PRAGMA table_info({table})"))
-            rows = f"SELECT {columns} FROM {table} {"WHERE name!='reader'" if table == 'tokens' else ''}"
+            ours = "WHERE name!='reader'" if table == "tokens" else ""
+            rows = f"SELECT {columns} FROM {table} {ours}"
             if table != "sqlite_sequence":
                 assert before.execute(rows).fetchall() == after.execute(rows).fetchall(), table
         create_app(old.settings, svc=FakeServices(old.settings))
