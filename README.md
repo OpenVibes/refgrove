@@ -138,7 +138,7 @@ change things (add papers, tag, note, rename a topic, trash, undo). Every change
 
 Lists and searches take a time range, in the API and over MCP: `from`, `to` (a date, a time, or words such as `yesterday` and `last 7 days`) and `by=created|updated`. `changes` (`GET /api/v1/changes`) tells what was made, changed or deleted in that range, by you, an agent or Refgrove itself. A paper deleted for good stays listed there for 30 days with its title. What Refgrove does by itself (`paper.read`, `paper.failed`) and `paper.purged` are only there, not in the activity list, and send no alert. The rules are in [docs/CHANGES.md](docs/CHANGES.md).
 
-With `NOTIFY_URL` and `NOTIFY_KEY` set, Refgrove posts an alert for each change to that address (`POST /api/v1/alerts`); without them it sends nothing. `refgrove.paper.created` needs an agent when the paper came through the `inbox/` folder. All others are for information: `paper.created` from elsewhere, `paper.updated`, `.deleted`, `.restored`, `.merged`, `.split`, `topic.created`, `.updated`, `.merged`, `.deleted`, `.restored`, `field.updated`, `work.dismissed` and `.restored` (a missing work).
+With `NOTIFY_URL` and `NOTIFY_KEY` set, Refgrove posts an alert for each change to that address (`POST /api/v1/alerts`); without them it sends nothing. `refgrove.paper.created` needs an agent when the paper came through the `inbox/` folder; papers dropped there together are one alert ("12 new papers in the inbox"). All others are for information: `paper.created` from elsewhere, `paper.updated`, `.deleted`, `.restored`, `.merged`, `.split`, `topic.created`, `.updated`, `.merged`, `.deleted`, `.restored`, `field.updated`, `work.dismissed` and `.restored` (a missing work).
 
 ## Settings
 

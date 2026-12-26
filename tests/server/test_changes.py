@@ -308,14 +308,51 @@ def test_alerts(make_world):
     w.post(f"/activity/{w.get('/activity?limit=1')['activity'][0]['id']}/undo", {})
     w.delete(f"/papers/{pid}", token=w.key("full"))
     w.delete(f"/trash/{pid}")
-    assert w.core.notifier.flush_once()["sent"] == 5
+    assert w.core.notifier.flush_once()["sent"] == 4       # the inbox waits a moment: more may come
+    w.core.db.x("UPDATE notify_outbox SET next_try_at=0")
+    assert w.core.notifier.flush_once()["sent"] == 1
     desk.server.shutdown()
+    desk.got.insert(1, desk.got.pop())
     assert [(a["kind"], a["needs"], a["actor"]["type"]) for a in desk.got] == [
         ("refgrove.paper.created", "info", "me"), ("refgrove.paper.created", "agent", "me"), ("refgrove.paper.deleted", "info", "me"),
         ("refgrove.paper.restored", "info", "me"), ("refgrove.paper.deleted", "info", "agent")]
     assert desk.got[1]["actor"] == {"type": "me", "name": "Inbox", "via": "system"}
     assert desk.got[1]["fetch"] == {"tool": "get_paper", "arguments": {"paper": str(pid + 1)}} and not desk.got[2].get("fetch")
     assert desk.got[1]["summary"] == "tide: New paper"
+
+
+def test_papers_dropped_together_are_one_alert(make_world):
+    desk = Pingdesk()
+    w = make_world(notify_url=desk.url, notify_key="k")
+    inbox, db = w.settings.store_dir / "inbox", w.core.db
+
+    def drop(*names):
+        for n in names:
+            (inbox / f"{n}.pdf").write_bytes(w.svc.make(f"{n} Study Alone", "tide"))
+        while not w.core.pipeline.poll_inbox():
+            pass
+
+    drop(*(f"Tide {i}" for i in range(8)))
+    drop(*(f"Moss {i}" for i in range(4)))                 # the slower end of the same copy
+    w.add("Bells Alone")                                   # not from the inbox: an alert of its own, at once
+    assert w.core.notifier.flush_once()["sent"] == 1 and desk.got[0]["needs"] == "info"
+    assert db.val("SELECT COUNT(*) FROM notify_outbox") == 1
+    db.x("UPDATE notify_outbox SET next_try_at=0")
+    drop("Late")                                           # the first alert is on its way, so this is the next one
+    db.x("UPDATE notify_outbox SET next_try_at=0")
+    assert w.core.notifier.flush_once()["sent"] == 2
+    desk.server.shutdown()
+    many, late = desk.got[1:]
+    assert (many["kind"], many["object"], many["needs"], many["summary"]) == (
+        "refgrove.paper.created", "", "agent", "12 new papers in the inbox")
+    assert many["actor"] == {"type": "me", "name": "Inbox", "via": "system"}
+    assert late["summary"] == "Late: New paper" and late["object"]
+    listed = [c for c in w.get("/changes?limit=200")["changes"] if c["kind"] == "refgrove.paper.created"]
+    assert len([c for c in listed if c["actor"]["name"] == "Inbox"]) == 13 and all(c["object"] for c in listed)
+    ask = many["fetch"]
+    assert ask["tool"] == "changes"
+    got = asyncio.run(w.app.state.mcp["read"].list_tools())
+    assert set(ask["arguments"]) <= set({t.name: t for t in got}["changes"].inputSchema["properties"])
 
 
 def test_no_alert_without_settings_or_without_the_change(w):

@@ -15,6 +15,8 @@ from .db import Actor, Conflict, NotFound, iso, jdump, jload
 if TYPE_CHECKING:
     from .core import Core
 
+INBOX_WAIT_S = 15                                   # papers dropped into the inbox closer together than this are one alert
+INBOX_MOST_S = 600                                  # but the first of them doesn't wait longer than this
 Handler = Callable[[dict[str, Any], bool, Actor], Any]
 
 
@@ -58,13 +60,31 @@ class Activity:
         r = self.db.one("SELECT * FROM activity WHERE id=?", (aid,)) or {}
         undid = jload(r["detail"], {}).get("undid")
         said = changes.describe(r, self.db.one("SELECT * FROM activity WHERE id=?", (undid,)) if undid else None)
-        act = r["action"] == "paper.add" and r["via"] == "inbox"         # a new paper in the inbox folder
-        self.core.notifier.enqueue(self.db.conn(), kind=said["kind"], object=said["object"],
-                                   summary=f"{said['title']}: {said['summary']}" if said["summary"] else said["title"],
-                                   actor=changes.actor(a), needs="agent" if act else "info",
-                                   priority="normal" if act else "low", fetch=changes.fetch(said["kind"], said["object"]),
-                                   at=timewords.iso(r["at"], self.core.changes.tz))
+        inbox = r["action"] == "paper.add" and r["via"] == "inbox"       # a new paper in the inbox folder
+        if inbox and self._joined(r["at"]):
+            return
+        oid = self.core.notifier.enqueue(self.db.conn(), kind=said["kind"], object=said["object"],
+                                         summary=f"{said['title']}: {said['summary']}" if said["summary"] else said["title"],
+                                         actor=changes.actor(a), needs="agent" if inbox else "info",
+                                         priority="normal" if inbox else "low", fetch=changes.fetch(said["kind"], said["object"]),
+                                         at=timewords.iso(r["at"], self.core.changes.tz))
+        if inbox:
+            self.db.x("UPDATE notify_outbox SET created_at=?, next_try_at=? WHERE id=?", (r["at"], r["at"] + INBOX_WAIT_S, oid))
         self.db.after(self.core.notifier.wake)
+
+    def _joined(self, at: float) -> bool:
+        """Many papers dropped into the inbox are one alert: it waits a moment in the outbox, and the next ones join it
+        there. Only inbox alerts that were never tried have a time to come, and the sender doesn't touch those."""
+        w = self.db.one("SELECT id, payload, created_at FROM notify_outbox WHERE status='pending' AND attempts=0 "
+                        "AND next_try_at>? AND created_at>? ORDER BY id DESC LIMIT 1", (time.time(), at - INBOX_MOST_S))
+        if not w:
+            return False
+        n = self.db.val("SELECT COUNT(*) FROM activity WHERE action='paper.add' AND via='inbox' AND at>=?", (w["created_at"],))
+        alert = jload(w["payload"], {})
+        alert |= {"object": "", "summary": f"{n} new papers in the inbox",
+                  "fetch": {"tool": "changes", "arguments": {"from": alert["at"], "kinds": ["paper.created"]}}}
+        self.db.x("UPDATE notify_outbox SET payload=?, next_try_at=? WHERE id=?", (jdump(alert), at + INBOX_WAIT_S, w["id"]))
+        return True
 
     def get(self, aid: int) -> dict[str, Any]:
         r = self.db.one("SELECT * FROM activity WHERE id=?", (aid,))
