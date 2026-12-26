@@ -71,6 +71,9 @@ def test_every_old_answer_is_still_there(old, was):
         now = old.get(path)
         if path.startswith("/jobs"):                       # the waiting regroup is in memory, not in the database
             before.pop("regroup"), now.pop("regroup")
+        if path.startswith("/map"):                        # equally similar papers come in the order the processor likes
+            for m in (before, now):
+                m["similar"] = sorted(m["similar"], key=lambda s: (s[0], -s[2], s[1]))
         assert added(before, now, path) <= {"created_at", "updated_at"}, path
     for path in ("/activity", "/activity?limit=4&cursor=20", "/tags", "/papers/2/references"):
         assert old.get(path) == was["rest"][path]
